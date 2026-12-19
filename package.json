@@ -1,0 +1,26 @@
+{
+  "name": "hirelens-ai-recruiter",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Evidence-backed AI recruitment intelligence platform (SuperKreatives Buildathon)",
+  "type": "module",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "install:all": "npm install",
+    "dev": "npm run dev --workspace=frontend & npm run dev --workspace=backend & wait",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "dev:backend": "npm run dev --workspace=backend",
+    "build": "npm run build --workspace=frontend",
+    "build:frontend": "npm run build --workspace=frontend",
+    "test": "npm run test --workspace=backend && npm run test --workspace=frontend",
+    "test:backend": "npm run test --workspace=backend",
+    "test:frontend": "npm run test --workspace=frontend"
+  },
+  "license": "MIT"
+}

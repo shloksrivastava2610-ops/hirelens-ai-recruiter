@@ -1,0 +1,13 @@
+{
+  "name": "@hirelens/backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "echo \"Backend tests not yet configured — see docs/testing-and-evaluation.md\""
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

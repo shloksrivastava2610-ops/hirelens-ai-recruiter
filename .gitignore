@@ -1,0 +1,63 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Environment variables & secrets (keep .env.example files committed)
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Build outputs
+dist/
+build/
+coverage/
+.vite/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Temporary & cache files
+tmp/
+temp/
+.cache/
+*.tmp
+*.swp
+*.swo
+
+# Uploaded resumes & private candidate data (never commit real candidate files)
+backend/uploads/*
+!backend/uploads/.gitkeep
+/uploads/*
+sample-data/private/
+*.pdf
+*.docx
+*.doc
+!sample-data/resumes/valid-pdf/.gitkeep
+!sample-data/resumes/valid-docx/.gitkeep
+!sample-data/resumes/edge-cases/.gitkeep
+
+# Local databases / dumps
+*.dump
+*.archive
+mongodb-data/
+
+# Editor & OS files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+Thumbs.db
+Desktop.ini
