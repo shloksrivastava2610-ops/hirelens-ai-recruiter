@@ -9,7 +9,7 @@
 ## 1. Global Conventions
 
 ### Authentication
-- **Protected (Recruiter):** Requires valid JWT bearer token (`Authorization: Bearer <token>`) or HttpOnly session cookie (exact transport to be finalized in Phase 2 — see open decisions).
+- **Protected (Recruiter):** Requires valid JWT stored in an **HttpOnly cookie** (`Secure` in production, `SameSite` policy, credentialed CORS restricted to `CLIENT_URL`, and CSRF protection via `X-CSRF-Token` / origin checks — implemented in Phase 2). Development uses a seeded recruiter account; **open public recruiter registration is not part of the MVP**.
 - **Public (Candidate Portal):** Strictly scoped endpoints allowing open job viewing and application submission, protected by rate limits, file checks, and consent validation.
 
 ### Standard Success Envelope
@@ -51,8 +51,8 @@
 
 ## 2. Health & Auth (Reference)
 
-- `GET /api/health` — Public. Returns `{ data: { status: "ok", database: "connected" } }`.
-- Auth routes (`/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`) will be finalized in Phase 2.
+- `GET /api/health` — Public (implemented in Phase 1). Returns `200 OK` with `{ success: true, data: { status: "ok", database: "connected", environment, uptimeSeconds, timestamp }, message: "Service is healthy" }` when MongoDB is connected, or `503 Service Unavailable` with `{ success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Database connection is unavailable", details: { status: "degraded", database, environment, timestamp }, requestId } }` otherwise.
+- Auth routes (`/api/auth/login`, `/api/auth/logout`, `/api/auth/me`) will be implemented in Phase 2 using HttpOnly JWT cookies and a seeded development recruiter account (no open public recruiter registration in MVP).
 
 ---
 

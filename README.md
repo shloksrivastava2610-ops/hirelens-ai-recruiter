@@ -2,7 +2,7 @@
 
 **Evidence-backed AI recruitment intelligence — verify claims before you shortlist.**
 
-> **Project Status:** Repository initialized (documentation, architecture, contracts, and folder scaffold complete). Application code has **not** yet been implemented. Do not expect runnable features yet — see [Implementation Plan](docs/implementation-plan.md).
+> **Project Status:** Phase 1 foundation complete on branch `feat/foundation` (workspace setup, env validation, MongoDB connector, structured logging, error handling, `GET /api/health`, minimal React/Vite/Tailwind/Router shell, and Vitest/Supertest health tests). Phases 2–12 have **not** yet been implemented — see [Implementation Plan](docs/implementation-plan.md).
 
 ---
 
@@ -58,10 +58,10 @@ HireLens combines a **modular monolithic web application** with an **evidence-fi
 | Frontend | React, Vite, Tailwind CSS, React Router |
 | Backend | Node.js (>= 20), Express.js, JavaScript ES Modules |
 | Database | MongoDB Atlas, Mongoose |
-| AI Integration | Gemini API (backend-only), structured JSON responses, Zod validation |
+| AI Integration | Gemini API via official `@google/genai` SDK (backend-only, model via `GEMINI_MODEL`), Zod validation |
 | Resume Processing | PDF parser, DOCX parser, Multer (file uploads) |
 | Evidence Investigation | GitHub REST API, controlled SSRF-safe website inspection |
-| Testing | Vitest or Jest (TBD during Phase 1), Supertest for backend APIs |
+| Testing | Vitest + Supertest for backend APIs |
 
 No microservices, Kubernetes, Kafka, vector databases, or heavy agent frameworks are used.
 
@@ -227,7 +227,8 @@ Full details: [docs/security-and-privacy.md](docs/security-and-privacy.md).
 | Phase | Status |
 | --- | --- |
 | Repository scaffold, configs, GitHub templates & complete docs | Complete |
-| Phases 1–12 (Application code, DB models, APIs, UI, tests, deployment) | Not started |
+| Phase 1 (Foundation, env validation, MongoDB connector, logger, error handling, `/api/health`, React shell, Vitest/Supertest) | Complete (`feat/foundation`, pending review) |
+| Phases 2–12 (Auth, jobs, ingestion, AI agents, evidence, scoring, UI, portal, deploy) | Not started |
 
 ## Buildathon Information
 

@@ -1,5 +1,10 @@
-/**
- * HireLens Frontend Entry — React DOM Bootstrap
- * Status: Scaffold placeholder (implementation pending Phase 1).
- * See docs/implementation-plan.md and AGENTS.md before editing.
- */
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import App from './App.jsx';
+import './index.css';
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <App />
+  </StrictMode>
+);

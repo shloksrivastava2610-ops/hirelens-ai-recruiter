@@ -1,8 +1,14 @@
-/**
- * HireLens Frontend Entry — Root Application Component
- * Status: Scaffold placeholder (implementation pending Phase 1).
- * See docs/implementation-plan.md and AGENTS.md before editing.
- */
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import FoundationPage from './pages/FoundationPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
+
 export default function App() {
-  return null;
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<FoundationPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </BrowserRouter>
+  );
 }

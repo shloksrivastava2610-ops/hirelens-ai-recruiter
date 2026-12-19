@@ -13,7 +13,7 @@
   },
   "scripts": {
     "install:all": "npm install",
-    "dev": "npm run dev --workspace=frontend & npm run dev --workspace=backend & wait",
+    "dev": "node scripts/dev.js",
     "dev:frontend": "npm run dev --workspace=frontend",
     "dev:backend": "npm run dev --workspace=backend",
     "build": "npm run build --workspace=frontend",

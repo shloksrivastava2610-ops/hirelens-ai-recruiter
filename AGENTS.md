@@ -21,10 +21,10 @@ Never optimize for flashy demos at the expense of truthfulness, provenance, secu
 - **Frontend:** React, Vite, Tailwind CSS, React Router (`frontend/`).
 - **Backend:** Node.js (`>= 20`), Express.js, JavaScript ES Modules (`"type": "module"`) (`backend/`).
 - **Database:** MongoDB Atlas with Mongoose.
-- **AI:** Gemini API called **only from the backend**, returning structured JSON validated with Zod.
+- **AI:** Official `@google/genai` SDK called **only from the backend**, model selected via `GEMINI_MODEL` env var (never hardcoded), returning structured JSON validated with Zod.
 - **Resume Parsing:** PDF parser + DOCX parser + Multer for uploads.
 - **External Evidence:** GitHub REST API + controlled SSRF-safe website fetching.
-- **Testing:** Vitest or Jest (pick one consistently in Phase 1) + Supertest for backend APIs.
+- **Testing:** Vitest + Supertest for backend APIs.
 
 **Explicitly forbidden without explicit maintainer approval:**
 - Microservices or separate deployed AI services.
@@ -123,7 +123,7 @@ Follow [docs/security-and-privacy.md](docs/security-and-privacy.md):
 - Enforce file upload checks (extension, MIME type, magic bytes, file size cap, batch cap, sanitized filenames).
 - Enforce SSRF protection on every external URL before fetching (allow only `http:`/`https:`, resolve DNS, block loopback/private/link-local/multicast/cloud metadata ranges, re-validate redirects, enforce timeout and response-size caps, no arbitrary JS execution).
 - Exclude protected/sensitive attributes (gender, age, race/ethnicity, religion, marital status, nationality, photo, disability) from matching and scoring prompts and formulas.
-- Authenticate and authorize all recruiter endpoints; keep public application portal endpoints strictly scoped and rate-limited.
+- Authenticate and authorize all recruiter endpoints via HttpOnly JWT cookies (`Secure`, `SameSite`, credentialed CORS, CSRF protection; seeded dev recruiter account, no open public recruiter registration in MVP); keep public application portal endpoints strictly scoped and rate-limited.
 - Never expose private resumes through public static URLs; serve downloads only through authorized backend routes.
 - Never log raw resume text, secrets, tokens, or full PII unnecessarily.
 

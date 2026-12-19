@@ -1,7 +1,7 @@
 # Testing and Evaluation Plan — HireLens
 
-**Status:** Draft (Pre-Implementation Baseline)  
-**Test Frameworks:** Vitest or Jest (choose one in Phase 1) + Supertest for Express APIs  
+**Status:** Draft (Pre-Implementation Baseline)
+**Test Frameworks:** Vitest + Supertest for Express APIs
 **Fixture Rule:** Use **synthetic** resumes, job descriptions, and mocked external responses only. Never commit real candidate data.
 
 ---
