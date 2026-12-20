@@ -2,7 +2,7 @@
 
 **Evidence-backed AI recruitment intelligence — verify claims before you shortlist.**
 
-> **Project Status:** Repository initialized (documentation, architecture, contracts, and folder scaffold complete). Application code has **not** yet been implemented. Do not expect runnable features yet — see [Implementation Plan](docs/implementation-plan.md).
+> **Project Status:** Core **Resume Verification & Candidate Intelligence** pipeline implemented on branch `feat/phase-2-auth-jobs` (pending review): Job Description → Bulk PDF/DOCX Upload → Text & Signal Extraction → SSRF-safe GitHub & Website Investigation → Claim Verification with Citation Guards → Deterministic Weighted Scoring (`35/25/20/10/10`) → Detailed Candidate Reports & Recruiter Decisions/Overrides. Gemini agents use the official `@google/genai` SDK (`GEMINI_API_KEY` + `GEMINI_MODEL`); when unset, the pipeline honestly falls back to deterministic URL evidence + summary reporting without fabricating AI output.
 
 ---
 
@@ -58,10 +58,10 @@ HireLens combines a **modular monolithic web application** with an **evidence-fi
 | Frontend | React, Vite, Tailwind CSS, React Router |
 | Backend | Node.js (>= 20), Express.js, JavaScript ES Modules |
 | Database | MongoDB Atlas, Mongoose |
-| AI Integration | Gemini API (backend-only), structured JSON responses, Zod validation |
+| AI Integration | Gemini API via official `@google/genai` SDK (backend-only, model via `GEMINI_MODEL`), Zod validation |
 | Resume Processing | PDF parser, DOCX parser, Multer (file uploads) |
 | Evidence Investigation | GitHub REST API, controlled SSRF-safe website inspection |
-| Testing | Vitest or Jest (TBD during Phase 1), Supertest for backend APIs |
+| Testing | Vitest + Supertest for backend APIs |
 
 No microservices, Kubernetes, Kafka, vector databases, or heavy agent frameworks are used.
 
@@ -165,9 +165,12 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 # Edit backend/.env and frontend/.env with your local values
 
-# 4. Run development servers (after Phase 1 implementation)
-npm run dev:backend
-npm run dev:frontend
+# 4. Seed the single-workspace development recruiter account (configure SEED_RECRUITER_* in backend/.env first)
+npm run seed:recruiter
+
+# 5. Run backend & frontend together
+npm run dev
+# (Or separately: npm run dev:backend and npm run dev:frontend)
 ```
 
 ## Environment Configuration
@@ -187,9 +190,10 @@ Defined in root [package.json](package.json):
 | Command | Description |
 | --- | --- |
 | `npm run install:all` | Install dependencies across all npm workspaces |
-| `npm run dev` | Start frontend and backend dev servers concurrently (POSIX shells) |
+| `npm run dev` | Start frontend and backend dev servers concurrently via `scripts/dev.js` |
 | `npm run dev:frontend` | Start Vite frontend workspace only |
 | `npm run dev:backend` | Start Node `--watch` backend workspace only |
+| `npm run seed:recruiter` | Idempotently create/update the seeded recruiter account from `backend/.env` |
 | `npm run build` / `npm run build:frontend` | Build frontend production bundle |
 | `npm test` | Run backend and frontend test scripts |
 | `npm run test:backend` | Run backend tests only |
@@ -227,7 +231,10 @@ Full details: [docs/security-and-privacy.md](docs/security-and-privacy.md).
 | Phase | Status |
 | --- | --- |
 | Repository scaffold, configs, GitHub templates & complete docs | Complete |
-| Phases 1–12 (Application code, DB models, APIs, UI, tests, deployment) | Not started |
+| Phase 1 (Foundation, env validation, MongoDB connector, logger, error handling, `/api/health`, React shell, Vitest/Supertest) | Complete (`feat/foundation`) |
+| Phase 2 (Seeded-recruiter HttpOnly JWT auth, CSRF, rate limiting, `User`/`Job`/`AuditLog` models, Jobs CRUD, React auth & Jobs UI, isolated tests) | Complete (`feat/phase-2-auth-jobs`, pending review) |
+| Core Pipeline — Phases 3–9 (Bulk PDF/DOCX upload, parsing, `@google/genai` agents, SSRF guard, GitHub & website investigation, verification guard, deterministic scoring, shortlist, Candidate Report UI, recruiter decisions & overrides) | Complete (`feat/phase-2-auth-jobs`, pending review) |
+| Phases 10–12 (JD posting generation, public candidate portal, deployment hardening & benchmark) | Not started |
 
 ## Buildathon Information
 

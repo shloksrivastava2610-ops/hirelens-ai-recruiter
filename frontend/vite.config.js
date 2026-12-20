@@ -1,5 +1,11 @@
-/**
- * Vite configuration placeholder for HireLens frontend.
- * Configure @vitejs/plugin-react, Tailwind CSS, and dev API proxy in Phase 1.
- */
-export default {};
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  server: {
+    port: 5173,
+    strictPort: true,
+  },
+});

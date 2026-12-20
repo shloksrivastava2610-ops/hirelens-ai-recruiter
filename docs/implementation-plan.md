@@ -1,6 +1,6 @@
 # Implementation Plan — HireLens
 
-**Status:** Pre-Implementation Roadmap (Awaiting Approval to Begin Phase 1)  
+**Status:** Phase 2 Complete on `feat/phase-2-auth-jobs` (Pending Review Before Phase 3)
 **Rule:** Do not mark any phase complete until its acceptance criteria and tests pass.
 
 ---
@@ -26,15 +26,19 @@ flowchart LR
 
 ---
 
-## Phase 1: Repository and Application Foundation
+## Phase 1: Repository and Application Foundation — **Completed**
 - **Dependencies:** Repository initialization (complete).
-- **Deliverables:** Install core dependencies (`express`, `mongoose`, `zod`, `multer`, `helmet`, `cors`, `dotenv`, test runner + `supertest`, `react`, `vite`, `tailwindcss`, `react-router-dom`); env validation (`backend/src/config/`); MongoDB connection; centralized error middleware; `GET /api/health`; minimal React shell routing.
-- **Acceptance Criteria:** Both workspaces install cleanly; backend connects to MongoDB and returns `200` on `/api/health`; frontend renders shell via Vite; baseline test command runs and passes a smoke test.
+- **Branch:** `feat/foundation` (commit `096fa14`)
+- **Confirmed Stack Decisions:** Vitest + Supertest (test runner); JWT in HttpOnly cookies with Secure/SameSite, credentialed CORS, CSRF protection, and seeded dev recruiter account (no open public recruiter registration in MVP); official `@google/genai` SDK configured via `GEMINI_MODEL` (to be installed in Phase 4).
+- **Deliverables:** Workspace dependencies installed (`express`, `mongoose`, `zod`, `cors`, `helmet`, `dotenv`, `vitest`, `supertest`, `react`, `react-dom`, `react-router-dom`, `vite`, `@vitejs/plugin-react`, `tailwindcss`, `@tailwindcss/vite`); Zod env validation (`backend/src/config/env.js`); structured redacting logger (`config/logger.js`); MongoDB connection & graceful shutdown (`config/database.js`); centralized error handler & `{ success, data/error }` response helpers; `GET /api/health`; minimal React + Vite + Tailwind + Router shell fetching live backend health status.
+- **Verification:** `npm test` (backend: 11/11 passed; frontend: 0 tests, `--passWithNoTests` exited 0) and `npm run build` (`vite build` succeeded in 120 ms).
+- **Acceptance Criteria:** Met — both workspaces install cleanly; backend validates env and handles DB connection failure; `/api/health` returns `200`/`503` with standard envelopes; frontend connects to backend API and builds for production.
 
-## Phase 2: Authentication and Job Creation
+## Phase 2: Authentication and Job Creation — **Completed (Pending Review)**
 - **Dependencies:** Phase 1.
-- **Deliverables:** `User`, `Job`, and `AuditLog` Mongoose models; recruiter auth endpoints and middleware; Jobs CRUD endpoints (`POST/GET/PATCH /api/jobs`); Zod validation; frontend auth + Jobs list/create/edit views.
-- **Acceptance Criteria:** Protected routes reject unauthenticated access (`401`); recruiters can create, list, inspect, and edit jobs with default `scoringWeights` summing to `100`; invalid weights return `400`/`422`; actions append `AuditLog` entries.
+- **Branch:** `feat/phase-2-auth-jobs`
+- **Deliverables:** `User`, `Job`, and `AuditLog` Mongoose models with indexes; bcryptjs password hashing & `scripts/seed-recruiter.js` (`npm run seed:recruiter`); HttpOnly JWT cookie (`hl_session`) auth with `HS256`, `Secure`/`SameSite`, credentialed CORS, double-submit CSRF cookie (`hl_csrf` / `X-CSRF-Token`), login rate limiter, strict Zod `validateRequest` storing parsed values in `req.validated` (never mutating `req.query`); `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`; full Jobs CRUD (`POST/GET/PATCH/DELETE /api/jobs`) with pagination, status summary counts, and `AuditLog` entries; graceful shutdown handling `SIGINT`, `SIGTERM`, `unhandledRejection`, and `uncaughtException`; React Login, Dashboard, Create/Edit Job, Job Details, ConfirmDeleteModal, `ProtectedRoute`, and `AuthContext`; isolated `mongodb-memory-server` backend tests and React Testing Library frontend tests.
+- **Acceptance Criteria:** Met — protected routes reject unauthenticated access (`401`); CSRF checks block missing/mismatched tokens (`403`); login rate limit returns `429`; full Job CRUD persists in MongoDB with `AuditLog` entries; tests run completely isolated from Atlas.
 
 ## Phase 3: Resume Upload and Parsing
 - **Dependencies:** Phase 2.

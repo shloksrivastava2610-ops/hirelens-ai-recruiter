@@ -13,14 +13,15 @@
   },
   "scripts": {
     "install:all": "npm install",
-    "dev": "npm run dev --workspace=frontend & npm run dev --workspace=backend & wait",
+    "dev": "node scripts/dev.js",
     "dev:frontend": "npm run dev --workspace=frontend",
     "dev:backend": "npm run dev --workspace=backend",
     "build": "npm run build --workspace=frontend",
     "build:frontend": "npm run build --workspace=frontend",
     "test": "npm run test --workspace=backend && npm run test --workspace=frontend",
     "test:backend": "npm run test --workspace=backend",
-    "test:frontend": "npm run test --workspace=frontend"
+    "test:frontend": "npm run test --workspace=frontend",
+    "seed:recruiter": "node scripts/seed-recruiter.js"
   },
   "license": "MIT"
 }
