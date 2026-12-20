@@ -1,9 +1,5 @@
 # HireLens
 
-**Evidence-backed AI recruitment intelligence — verify claims before you shortlist.**
-
-> **Project Status:** Core **Resume Verification & Candidate Intelligence** pipeline implemented on branch `feat/phase-2-auth-jobs` (pending review): Job Description → Bulk PDF/DOCX Upload → Text & Signal Extraction → SSRF-safe GitHub & Website Investigation → Claim Verification with Citation Guards → Deterministic Weighted Scoring (`35/25/20/10/10`) → Detailed Candidate Reports & Recruiter Decisions/Overrides. Gemini agents use the official `@google/genai` SDK (`GEMINI_API_KEY` + `GEMINI_MODEL`); when unset, the pipeline honestly falls back to deterministic URL evidence + summary reporting without fabricating AI output.
-
 ---
 
 ## Product Overview
