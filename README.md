@@ -2,7 +2,20 @@
 
 **Evidence-backed AI recruitment intelligence — verify claims before you shortlist.**
 
-> **Project Status:** Core **Resume Verification & Candidate Intelligence** pipeline implemented on branch `feat/phase-2-auth-jobs` (pending review): Job Description → Bulk PDF/DOCX Upload → Text & Signal Extraction → SSRF-safe GitHub & Website Investigation → Claim Verification with Citation Guards → Deterministic Weighted Scoring (`35/25/20/10/10`) → Detailed Candidate Reports & Recruiter Decisions/Overrides. Gemini agents use the official `@google/genai` SDK (`GEMINI_API_KEY` + `GEMINI_MODEL`); when unset, the pipeline honestly falls back to deterministic URL evidence + summary reporting without fabricating AI output.
+> **Project Status:** **Live in production** on branch `feat/phase-2-auth-jobs`. Core **Resume Verification & Candidate Intelligence** workspace (up to 100 PDF resumes per analysis), SSRF-safe GitHub & website investigation, citation-guarded claim verification, deterministic weighted scoring (`35/25/20/10/10`), analytics dashboard, candidate comparison, and the single persistent **AI Recruitment Analyst** chatbot are deployed and verified.
+
+## Live Deployment
+
+| Component | URL / Host | Status |
+| --- | --- | --- |
+| **Web App (Frontend + `/api` proxy)** | https://hirelens-ai-recruiter.vercel.app (Vercel) | Live |
+| **Backend API** | https://backend-production-20426dab.up.railway.app (Railway) | Live |
+| **Health Check** | https://hirelens-ai-recruiter.vercel.app/api/health | `200 OK` (MongoDB connected) |
+| **Database** | MongoDB Atlas | Connected |
+
+- **Evaluation access:** Login is currently **inactive** (`EVALUATOR_MODE=true` on Railway) so reviewers and judges open the **Verify Resumes** workspace directly without signing in. Set `EVALUATOR_MODE=false` (or remove the variable) in Railway to re-enable HttpOnly JWT recruiter authentication.
+- **Same-origin API proxy:** `frontend/vercel.json` proxies `/api/:path*` to the Railway backend and serves `/index.html` for SPA deep links (`/analyst`, `/analyses/:id`, `/history`).
+- **Cross-origin CSRF support:** `POST /api/auth/login` and `GET /api/auth/me` return the non-secret double-submit `csrfToken` alongside the `hl_csrf` cookie, keeping mutating requests working whether proxied or called cross-origin.
 
 ---
 
@@ -150,8 +163,6 @@ hirelens-ai-recruiter/
 
 ## Local Setup Instructions
 
-> Note: Application dependencies are not installed yet because Phase 1 implementation has not started. Once Phase 1 adds dependencies, run:
-
 ```bash
 # 1. Clone the repository
 git clone https://github.com/shloksrivastava2610-ops/hirelens-ai-recruiter.git
@@ -213,7 +224,7 @@ Planned REST endpoints are mounted under `/api` (full contracts in [docs/api-con
 
 ## Testing Instructions
 
-Testing strategy, fixtures, security/adversarial tests, and evaluation metrics are specified in [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md). Currently, `npm test` runs placeholder messages because test runners and application modules have not yet been installed.
+Testing strategy, fixtures, security/adversarial tests, and evaluation metrics are specified in [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md). Run `npm test` (or `npm run test:backend` / `npm run test:frontend`) to execute the Vitest + Supertest suites; backend integration tests use an isolated in-memory MongoDB instance (`mongodb-memory-server`) and never touch Atlas.
 
 ## Security Principles
 
@@ -234,7 +245,7 @@ Full details: [docs/security-and-privacy.md](docs/security-and-privacy.md).
 | Phase 1 (Foundation, env validation, MongoDB connector, logger, error handling, `/api/health`, React shell, Vitest/Supertest) | Complete (`feat/foundation`) |
 | Phase 2 (Seeded-recruiter HttpOnly JWT auth, CSRF, rate limiting, `User`/`Job`/`AuditLog` models, Jobs CRUD, React auth & Jobs UI, isolated tests) | Complete (`feat/phase-2-auth-jobs`, pending review) |
 | Core Pipeline — Phases 3–9 (Bulk PDF/DOCX upload, parsing, `@google/genai` agents, SSRF guard, GitHub & website investigation, verification guard, deterministic scoring, shortlist, Candidate Report UI, recruiter decisions & overrides) | Complete (`feat/phase-2-auth-jobs`, pending review) |
-| Phases 10–12 (JD posting generation, public candidate portal, deployment hardening & benchmark) | Not started |
+| Phases 10–12 (JD posting generation, public candidate portal, deployment hardening & benchmark) | Vercel + Railway + MongoDB Atlas live (`EVALUATOR_MODE=true`); JD generation & public portal not started |
 
 ## Buildathon Information
 
