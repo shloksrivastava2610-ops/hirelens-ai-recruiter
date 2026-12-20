@@ -9,8 +9,10 @@
 ## 1. Global Conventions
 
 ### Authentication
-- **Protected (Recruiter):** Requires valid JWT stored in an **HttpOnly cookie** (`Secure` in production, `SameSite` policy, credentialed CORS restricted to `CLIENT_URL`, and CSRF protection via `X-CSRF-Token` / origin checks — implemented in Phase 2). Development uses a seeded recruiter account; **open public recruiter registration is not part of the MVP**.
-- **Public (Candidate Portal):** Strictly scoped endpoints allowing open job viewing and application submission, protected by rate limits, file checks, and consent validation.
+- **Single-workspace MVP model:** HireLens MVP uses a single-workspace, seeded recruiter account (`npm run seed:recruiter`). Open public recruiter registration, password reset, OAuth, and multi-tenant orgs are intentionally excluded from MVP.
+- **Protected (Recruiter):** Requires valid JWT stored in the **HttpOnly cookie** `hl_session` (`HS256`, `Secure` in production, `SameSite=Lax` by default, `Path=/`, credentialed CORS restricted to `CLIENT_URL`).
+- **CSRF Protection:** State-changing endpoints (`POST`, `PATCH`, `PUT`, `DELETE`, excluding `/api/auth/login`) validate `Origin` (when present) and double-submit `X-CSRF-Token` matching cookie `hl_csrf` using `crypto.timingSafeEqual`.
+- **Public (Candidate Portal — Phase 11):** Strictly scoped endpoints allowing open job viewing and application submission, protected by rate limits, file checks, and consent validation.
 
 ### Standard Success Envelope
 ```json
@@ -52,54 +54,57 @@
 ## 2. Health & Auth (Reference)
 
 - `GET /api/health` — Public (implemented in Phase 1). Returns `200 OK` with `{ success: true, data: { status: "ok", database: "connected", environment, uptimeSeconds, timestamp }, message: "Service is healthy" }` when MongoDB is connected, or `503 Service Unavailable` with `{ success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Database connection is unavailable", details: { status: "degraded", database, environment, timestamp }, requestId } }` otherwise.
-- Auth routes (`/api/auth/login`, `/api/auth/logout`, `/api/auth/me`) will be implemented in Phase 2 using HttpOnly JWT cookies and a seeded development recruiter account (no open public recruiter registration in MVP).
+- **Auth routes (implemented in Phase 2):**
+  - `POST /api/auth/login` — Public (rate-limited, strict Zod body `{ email, password }`). Verifies bcrypt password hash, sets `hl_session` (HttpOnly JWT) and `hl_csrf` cookies, returns `{ success: true, data: { user }, message }` (never exposes password hash or JWT).
+  - `POST /api/auth/logout` — CSRF-protected. Clears `hl_session` and `hl_csrf` cookies and records `auth.logout` audit event.
+  - `GET /api/auth/me` — Requires valid `hl_session` cookie. Ensures `hl_csrf` cookie is present and returns `{ success: true, data: { user }, message }`.
 
 ---
 
-## 3. Jobs Endpoints
+## 3. Jobs Endpoints (Phase 2 CRUD Implemented)
 
-### 3.1 Create Job — `POST /api/jobs` (Auth: Recruiter)
-**Request Body (Zod-validated):**
+> **Phase 2 MVP note:** Implemented job fields are `title`, `company`, `slug`, `description`, `mandatorySkills`, `preferredSkills`, `experienceRequired`, `location`, `employmentType`, `status` (`draft`, `active`, `closed`), `createdBy`, `createdAt`, and `updatedAt`. JD analysis (`POST /jobs/:jobId/analyze`), AI posting generation (`POST /jobs/:jobId/generate-description`), and configurable `scoringWeights` are scheduled for later phases.
+
+### 3.1 Create Job — `POST /api/jobs` (Auth: Recruiter + CSRF)
+**Request Body (strict Zod schema — unknown fields rejected):**
 ```json
 {
   "title": "Backend Engineer (Node.js)",
-  "department": "Engineering",
+  "company": "HireLens Labs",
+  "description": "We are hiring a Node.js engineer experienced with Express and MongoDB...",
+  "mandatorySkills": ["Node.js", "Express", "MongoDB"],
+  "preferredSkills": ["Vitest", "Docker"],
+  "experienceRequired": "2-4 years",
   "location": "Remote",
   "employmentType": "full_time",
-  "rawDescription": "We are hiring a Node.js engineer experienced with Express and MongoDB...",
-  "portalEnabled": true,
-  "scoringWeights": {
-    "technicalSkills": 35,
-    "relevantExperience": 25,
-    "projectRelevance": 20,
-    "problemSolvingEvidence": 10,
-    "preferredRequirements": 10
-  }
+  "status": "draft"
 }
 ```
-- **Validation:** `title` required (2–140 chars); `rawDescription` required (min 20 chars); `scoringWeights` optional (defaults applied) and must sum to `100`.
-- **Response `201 Created`:** Created `Job` object with generated `slug`.
+- **Response `201 Created`:** Created `Job` object with auto-generated `slug` and `createdBy` set from the authenticated session (never client-supplied).
 
 ### 3.2 List Jobs — `GET /api/jobs` (Auth: Recruiter)
-- **Query Params:** `status`, `search`, `page` (default `1`), `limit` (default `20`, max `100`).
-- **Response `200 OK`:** Array of `Job` summaries plus application counts and latest screening status.
+- **Query Params (validated via `req.validated.query`):** `status` (`draft` | `active` | `closed`), `search`, `page` (default `1`), `limit` (default `20`, max `100`).
+- **Response `200 OK`:** Array of `Job` records plus `meta.pagination` and `meta.summary` (`{ total, active, draft, closed }`).
 
 ### 3.3 Get Job Details — `GET /api/jobs/:jobId` (Auth: Recruiter)
-- **Response `200 OK`:** Full `Job` document including `requirements`, `scoringWeights`, `generatedPosting`, `distributionRecommendations`.
-- **Errors:** `400` invalid ObjectId, `404` job not found.
+- **Response `200 OK`:** Full `Job` document.
+- **Errors:** `422` invalid ObjectId format, `404` job not found.
 
-### 3.4 Update Job — `PATCH /api/jobs/:jobId` (Auth: Recruiter)
-- **Request Body:** Partial subset of `title`, `status`, `location`, `employmentType`, `rawDescription`, `requirements`, `scoringWeights`, `portalEnabled`.
-- **Validation:** Updating `scoringWeights` requires all 5 keys summing to `100`. Does **not** retroactively overwrite historical `Evaluation` snapshots; recruiters trigger re-screening to apply new weights.
+### 3.4 Update Job — `PATCH /api/jobs/:jobId` (Auth: Recruiter + CSRF)
+- **Request Body:** Strict partial subset of writable `Job` fields (at least one field required; unknown fields rejected).
 - **Response `200 OK`:** Updated `Job`.
 
-### 3.5 Analyse Job Description — `POST /api/jobs/:jobId/analyze` (Auth: Recruiter)
+### 3.5 Delete Job — `DELETE /api/jobs/:jobId` (Auth: Recruiter + CSRF)
+- **Response `200 OK`:** `{ "success": true, "data": { "id": "..." }, "message": "Job deleted successfully" }`.
+- **Errors:** `422` invalid ObjectId format, `404` job not found.
+
+### 3.6 Analyse Job Description — `POST /api/jobs/:jobId/analyze` (Planned — Phase 4)
 - **Request Body (optional):** `{ "rawDescription": "override text if analyzing unsaved edits" }`.
 - **Behavior:** Invokes `jd-agent.js` with Gemini structured JSON output validated by Zod, persists structured `requirements` on `Job` (preserving recruiter approval flow).
 - **Response `200 OK`:** `{ jobId, requirements: { mandatorySkills, preferredSkills, skillEquivalences, minYearsExperience, maxYearsExperience, educationNotes, domainKeywords } }`.
 - **Errors:** `422` unreadable/empty JD, `502`/`504` AI provider failure.
 
-### 3.6 Generate Job Description & Distribution Plan — `POST /api/jobs/:jobId/generate-description` (Auth: Recruiter)
+### 3.7 Generate Job Description & Distribution Plan — `POST /api/jobs/:jobId/generate-description` (Planned — Phase 10)
 - **Request Body (optional):** `{ "tone": "concise" | "detailed", "highlights": ["Remote-first", "ES modules"] }`.
 - **Response `200 OK`:**
 ```json

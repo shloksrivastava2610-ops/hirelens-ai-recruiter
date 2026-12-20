@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { ZodError } from 'zod';
 import { AppError, notFound } from '../utils/app-error.js';
 import { sendError } from '../utils/api-response.js';
@@ -36,11 +37,67 @@ export function createErrorHandler({ logger, isProduction = false } = {}) {
       });
     }
 
+    if (err?.type === 'entity.too.large' || err?.status === 413 || err?.code === 'LIMIT_FILE_SIZE') {
+      return sendError(res, {
+        statusCode: 413,
+        code: 'PAYLOAD_TOO_LARGE',
+        message:
+          err?.code === 'LIMIT_FILE_SIZE'
+            ? 'Uploaded file exceeds the maximum allowed size.'
+            : 'Request payload exceeds the maximum allowed size',
+        requestId,
+      });
+    }
+
+    if (err?.name === 'MulterError') {
+      return sendError(res, {
+        statusCode: 400,
+        code: 'UPLOAD_ERROR',
+        message: err.message || 'File upload validation failed',
+        requestId,
+      });
+    }
+
     if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
       return sendError(res, {
         statusCode: 400,
         code: 'INVALID_JSON',
         message: 'Malformed JSON request body',
+        requestId,
+      });
+    }
+
+    if (err instanceof mongoose.Error.CastError) {
+      return sendError(res, {
+        statusCode: 400,
+        code: 'INVALID_ID',
+        message: `Invalid identifier for field "${err.path}"`,
+        requestId,
+      });
+    }
+
+    if (err instanceof mongoose.Error.ValidationError) {
+      return sendError(res, {
+        statusCode: 422,
+        code: 'VALIDATION_ERROR',
+        message: 'Database validation failed',
+        details: Object.values(err.errors).map((entry) => ({
+          path: entry.path,
+          message: entry.message,
+        })),
+        requestId,
+      });
+    }
+
+    if (err?.code === 11000) {
+      const duplicateFields = Object.keys(err.keyPattern || err.keyValue || {});
+      return sendError(res, {
+        statusCode: 409,
+        code: 'CONFLICT',
+        message:
+          duplicateFields.length > 0
+            ? `A record with this ${duplicateFields.join(', ')} already exists`
+            : 'Duplicate record conflict',
         requestId,
       });
     }

@@ -1,7 +1,122 @@
 @import "tailwindcss";
 
+:root {
+  --hl-bg: #f4f8ff;
+  --hl-surface: #ffffff;
+  --hl-primary: #2563eb;
+  --hl-primary-hover: #1d4ed8;
+  --hl-dark: #173b72;
+  --hl-light: #eaf2ff;
+  --hl-border: #e5ecf6;
+  --hl-text: #10243e;
+  --hl-muted: #64748b;
+  --hl-success: #16a36a;
+  --hl-warning: #e9a23b;
+  --hl-error: #dc4c4c;
+}
+
 @layer base {
   body {
-    @apply bg-slate-950 text-slate-100 antialiased;
+    background-color: var(--hl-bg);
+    color: var(--hl-text);
+    @apply antialiased font-sans;
   }
+}
+
+.hl-canvas-bg {
+  background-color: #f4f8ff;
+  background-image:
+    radial-gradient(at 12% 8%, rgba(37, 99, 235, 0.08) 0px, transparent 42%),
+    radial-gradient(at 88% 14%, rgba(59, 130, 246, 0.09) 0px, transparent 38%),
+    radial-gradient(at 60% 95%, rgba(23, 59, 114, 0.05) 0px, transparent 44%);
+}
+
+.hl-card {
+  background-color: var(--hl-surface);
+  border: 1px solid var(--hl-border);
+  box-shadow:
+    0 1px 2px rgba(16, 36, 62, 0.03),
+    0 8px 24px -6px rgba(23, 59, 114, 0.06);
+}
+
+.hl-card-floating {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow:
+    0 4px 12px rgba(23, 59, 114, 0.05),
+    0 20px 44px -12px rgba(37, 99, 235, 0.14);
+}
+
+.hl-card-interactive {
+  background-color: var(--hl-surface);
+  border: 1px solid var(--hl-border);
+  box-shadow:
+    0 1px 2px rgba(16, 36, 62, 0.03),
+    0 6px 20px -6px rgba(23, 59, 114, 0.05);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.hl-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: #bfdbfe;
+  box-shadow:
+    0 4px 10px rgba(23, 59, 114, 0.05),
+    0 16px 32px -10px rgba(37, 99, 235, 0.16);
+}
+
+.hl-hero-banner {
+  background: linear-gradient(125deg, #eef4ff 0%, #f6faff 52%, #e4efff 100%);
+  border: 1px solid #d8e6ff;
+  box-shadow:
+    0 2px 6px rgba(23, 59, 114, 0.03),
+    0 18px 40px -18px rgba(37, 99, 235, 0.18);
+}
+
+.hl-btn-primary {
+  background: linear-gradient(180deg, #2b6cf5 0%, #2563eb 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+}
+
+.hl-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+}
+
+@keyframes hl-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.hl-float {
+  animation: hl-float 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hl-float {
+    animation: none;
+  }
+}
+
+@keyframes hl-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hl-fade-in {
+  animation: hl-fade-in 220ms ease-out;
 }

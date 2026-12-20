@@ -2,7 +2,7 @@
 
 **Evidence-backed AI recruitment intelligence — verify claims before you shortlist.**
 
-> **Project Status:** Phase 1 foundation complete on branch `feat/foundation` (workspace setup, env validation, MongoDB connector, structured logging, error handling, `GET /api/health`, minimal React/Vite/Tailwind/Router shell, and Vitest/Supertest health tests). Phases 2–12 have **not** yet been implemented — see [Implementation Plan](docs/implementation-plan.md).
+> **Project Status:** Core **Resume Verification & Candidate Intelligence** pipeline implemented on branch `feat/phase-2-auth-jobs` (pending review): Job Description → Bulk PDF/DOCX Upload → Text & Signal Extraction → SSRF-safe GitHub & Website Investigation → Claim Verification with Citation Guards → Deterministic Weighted Scoring (`35/25/20/10/10`) → Detailed Candidate Reports & Recruiter Decisions/Overrides. Gemini agents use the official `@google/genai` SDK (`GEMINI_API_KEY` + `GEMINI_MODEL`); when unset, the pipeline honestly falls back to deterministic URL evidence + summary reporting without fabricating AI output.
 
 ---
 
@@ -165,9 +165,12 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 # Edit backend/.env and frontend/.env with your local values
 
-# 4. Run development servers (after Phase 1 implementation)
-npm run dev:backend
-npm run dev:frontend
+# 4. Seed the single-workspace development recruiter account (configure SEED_RECRUITER_* in backend/.env first)
+npm run seed:recruiter
+
+# 5. Run backend & frontend together
+npm run dev
+# (Or separately: npm run dev:backend and npm run dev:frontend)
 ```
 
 ## Environment Configuration
@@ -187,9 +190,10 @@ Defined in root [package.json](package.json):
 | Command | Description |
 | --- | --- |
 | `npm run install:all` | Install dependencies across all npm workspaces |
-| `npm run dev` | Start frontend and backend dev servers concurrently (POSIX shells) |
+| `npm run dev` | Start frontend and backend dev servers concurrently via `scripts/dev.js` |
 | `npm run dev:frontend` | Start Vite frontend workspace only |
 | `npm run dev:backend` | Start Node `--watch` backend workspace only |
+| `npm run seed:recruiter` | Idempotently create/update the seeded recruiter account from `backend/.env` |
 | `npm run build` / `npm run build:frontend` | Build frontend production bundle |
 | `npm test` | Run backend and frontend test scripts |
 | `npm run test:backend` | Run backend tests only |
@@ -227,8 +231,10 @@ Full details: [docs/security-and-privacy.md](docs/security-and-privacy.md).
 | Phase | Status |
 | --- | --- |
 | Repository scaffold, configs, GitHub templates & complete docs | Complete |
-| Phase 1 (Foundation, env validation, MongoDB connector, logger, error handling, `/api/health`, React shell, Vitest/Supertest) | Complete (`feat/foundation`, pending review) |
-| Phases 2–12 (Auth, jobs, ingestion, AI agents, evidence, scoring, UI, portal, deploy) | Not started |
+| Phase 1 (Foundation, env validation, MongoDB connector, logger, error handling, `/api/health`, React shell, Vitest/Supertest) | Complete (`feat/foundation`) |
+| Phase 2 (Seeded-recruiter HttpOnly JWT auth, CSRF, rate limiting, `User`/`Job`/`AuditLog` models, Jobs CRUD, React auth & Jobs UI, isolated tests) | Complete (`feat/phase-2-auth-jobs`, pending review) |
+| Core Pipeline — Phases 3–9 (Bulk PDF/DOCX upload, parsing, `@google/genai` agents, SSRF guard, GitHub & website investigation, verification guard, deterministic scoring, shortlist, Candidate Report UI, recruiter decisions & overrides) | Complete (`feat/phase-2-auth-jobs`, pending review) |
+| Phases 10–12 (JD posting generation, public candidate portal, deployment hardening & benchmark) | Not started |
 
 ## Buildathon Information
 

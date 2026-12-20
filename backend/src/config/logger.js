@@ -6,7 +6,7 @@ const LEVEL_PRIORITY = {
 };
 
 const REDACTED_KEY_PATTERN =
-  /password|secret|token|apikey|api_key|authorization|cookie|mongodburi|mongodb_uri|extractedtext|rawresume/i;
+  /password|secret|token|apikey|api_key|authorization|cookie|set-cookie|setcookie|csrf|jwt|mongodburi|mongodb_uri|extractedtext|rawresume/i;
 
 function sanitizeMeta(value, seen = new WeakSet()) {
   if (value === null || value === undefined) return value;

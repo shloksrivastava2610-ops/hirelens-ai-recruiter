@@ -5,6 +5,7 @@ This directory is reserved for developer utilities, evaluation runners, and data
 ## Current Scripts
 
 - `scripts/dev.js` — Zero-dependency cross-platform launcher invoked by `npm run dev` to run the `backend` and `frontend` dev servers simultaneously with prefixed logs and clean `SIGINT`/`SIGTERM` shutdown.
+- `scripts/seed-recruiter.js` — Repeatable development recruiter seed script invoked by `npm run seed:recruiter`. Reads `SEED_RECRUITER_NAME`, `SEED_RECRUITER_EMAIL`, and `SEED_RECRUITER_PASSWORD` from `backend/.env` (never hardcodes credentials), hashes with bcrypt (cost 12), upserts the recruiter user, and records an `AuditLog` entry.
 
 ## Conventions
 

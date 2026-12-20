@@ -20,6 +20,10 @@ export function badRequest(message = 'Invalid request', details) {
   return new AppError({ statusCode: 400, code: 'BAD_REQUEST', message, details });
 }
 
+export function unauthorized(message = 'Authentication required') {
+  return new AppError({ statusCode: 401, code: 'UNAUTHORIZED', message });
+}
+
 export function validationError(message = 'Invalid input', details) {
   return new AppError({ statusCode: 422, code: 'VALIDATION_ERROR', message, details });
 }
@@ -28,8 +32,12 @@ export function notFound(message = 'Resource not found') {
   return new AppError({ statusCode: 404, code: 'NOT_FOUND', message });
 }
 
-export function forbidden(message = 'Access denied') {
-  return new AppError({ statusCode: 403, code: 'FORBIDDEN', message });
+export function conflict(message = 'Resource already exists', details) {
+  return new AppError({ statusCode: 409, code: 'CONFLICT', message, details });
+}
+
+export function forbidden(message = 'Access denied', code = 'FORBIDDEN') {
+  return new AppError({ statusCode: 403, code, message });
 }
 
 export function serviceUnavailable(message = 'Service temporarily unavailable', details) {

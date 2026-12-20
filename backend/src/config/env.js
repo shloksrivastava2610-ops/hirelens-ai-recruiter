@@ -12,6 +12,12 @@ dotenv.config({ path: path.join(backendRoot, '.env'), quiet: true });
 const positiveIntFromEnv = (fallback) =>
   z.coerce.number().int().positive().default(fallback);
 
+const optionalBooleanFromEnv = z
+  .enum(['true', 'false', ''])
+  .optional()
+  .default('')
+  .transform((value) => (value === '' ? undefined : value === 'true'));
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
@@ -43,9 +49,19 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().trim().optional().default(''),
   GEMINI_MODEL: z.string().trim().optional().default(''),
 
-  // Authentication configuration (enforced starting Phase 2)
+  // Authentication & cookie configuration
   AUTH_JWT_SECRET: z.string().trim().optional().default(''),
   AUTH_TOKEN_EXPIRES_IN: z.string().trim().default('1d'),
+  COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('lax'),
+  COOKIE_SECURE: optionalBooleanFromEnv,
+  LOGIN_RATE_LIMIT_WINDOW_MS: positiveIntFromEnv(900000),
+  LOGIN_RATE_LIMIT_MAX: positiveIntFromEnv(10),
+  EVALUATOR_MODE: optionalBooleanFromEnv,
+
+  // Seeded recruiter account (dev/bootstrap only; never hardcoded)
+  SEED_RECRUITER_NAME: z.string().trim().optional().default(''),
+  SEED_RECRUITER_EMAIL: z.string().trim().optional().default(''),
+  SEED_RECRUITER_PASSWORD: z.string().optional().default(''),
 
   // External evidence configuration (used starting Phase 5)
   GITHUB_TOKEN: z.string().trim().optional().default(''),
@@ -72,7 +88,10 @@ export function parseAllowedOrigins(clientUrl) {
 /**
  * Validate raw environment variables with Zod without ever logging secret values.
  */
-export function validateEnv(rawEnv = process.env, { requireDatabase = false } = {}) {
+export function validateEnv(
+  rawEnv = process.env,
+  { requireDatabase = false, requireAuth = false } = {}
+) {
   const result = envSchema.safeParse(rawEnv);
 
   if (!result.success) {
@@ -98,10 +117,24 @@ export function validateEnv(rawEnv = process.env, { requireDatabase = false } = 
     );
   }
 
+  if ((requireAuth || parsed.AUTH_JWT_SECRET) && parsed.AUTH_JWT_SECRET.length < 32) {
+    throw new Error(
+      'Invalid environment configuration: AUTH_JWT_SECRET must be at least 32 characters long'
+    );
+  }
+
+  const isProduction = parsed.NODE_ENV === 'production';
+  const cookieSecure =
+    parsed.COOKIE_SAME_SITE === 'none'
+      ? true
+      : (parsed.COOKIE_SECURE ?? isProduction);
+
   return Object.freeze({
     ...parsed,
     allowedOrigins: Object.freeze(parseAllowedOrigins(parsed.CLIENT_URL)),
-    isProduction: parsed.NODE_ENV === 'production',
+    cookieSecure,
+    evaluatorMode: Boolean(parsed.EVALUATOR_MODE),
+    isProduction,
     isTest: parsed.NODE_ENV === 'test',
   });
 }
