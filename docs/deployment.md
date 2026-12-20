@@ -43,6 +43,9 @@ Optional production enhancement:
 | `GEMINI_MODEL` | Optional | Configured Gemini model identifier |
 | `AUTH_JWT_SECRET` | Yes | High-entropy random secret (rotate if compromised) |
 | `AUTH_TOKEN_EXPIRES_IN` | Optional | Token lifetime (e.g., `1d`) |
+| `COOKIE_SAME_SITE` | Cross-origin only | Default `lax`; set `none` when frontend and backend are on different domains (auto-enforces `Secure`) |
+| `COOKIE_SECURE` | Optional | Defaults to `true` in `production` and whenever `COOKIE_SAME_SITE=none` |
+| `EVALUATOR_MODE` | Optional | Default `false`; opt-in buildathon evaluator bypass using the seeded workspace account |
 | `GITHUB_TOKEN` | Strongly recommended | Higher GitHub REST API quota for batch investigations |
 | `GITHUB_API_TIMEOUT_MS` | Optional | Default `8000` |
 | `WEBSITE_FETCH_TIMEOUT_MS` | Optional | Default `6000` |
@@ -57,8 +60,12 @@ Optional production enhancement:
 
 ## 4. API & Proxy Configuration
 
-- Set `trust proxy` on Express when deployed behind a load balancer/reverse proxy so rate limiting and HTTPS cookie flags read the real client IP/protocol accurately.
+- `app.set('trust proxy', 1)` is enabled in `backend/src/app.js` so rate limiting and HTTPS cookie flags read the real client IP/protocol behind reverse proxies (Render, Railway, Fly.io, Cloud Run, Nginx).
 - Enforce strict CORS allowing only `CLIENT_URL` (no `*` wildcard with credentials).
+- **Same-origin vs cross-origin cookies & CSRF:**
+  - `POST /api/auth/login` and `GET /api/auth/me` return the non-secret double-submit `csrfToken` in JSON alongside the `hl_csrf` cookie, and the frontend stores it in memory so `X-CSRF-Token` works even across separate origins (`COOKIE_SAME_SITE=none` + `COOKIE_SECURE=true`).
+  - For maximum browser compatibility (including Safari ITP blocking third-party cookies), prefer proxying `/api/*` through your frontend host (`frontend/vercel.json`) with `VITE_API_URL=/api` so requests stay same-origin.
+- `frontend/vercel.json` includes an SPA fallback rewrite (`/((?!api/).*)` → `/index.html`) so React Router deep links never return `404` on refresh.
 - Configure request timeouts on the reverse proxy slightly above normal API latency; long screening runs execute asynchronously (`202 Accepted`) so they do not trip HTTP gateway timeouts.
 
 ## 5. Health Checks & Monitoring

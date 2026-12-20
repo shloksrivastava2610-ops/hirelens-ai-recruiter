@@ -22,7 +22,7 @@ export function createAuthController({ env, logger }) {
       return sendSuccess(res, {
         statusCode: 200,
         message: 'Logged in successfully',
-        data: { user },
+        data: { user, csrfToken },
       });
     },
 
@@ -54,12 +54,12 @@ export function createAuthController({ env, logger }) {
     },
 
     async me(req, res) {
-      ensureCsrfCookie(res, env, req.cookies?.[CSRF_COOKIE_NAME]);
+      const csrfToken = ensureCsrfCookie(res, env, req.cookies?.[CSRF_COOKIE_NAME]);
 
       return sendSuccess(res, {
         statusCode: 200,
         message: 'Authenticated session active',
-        data: { user: req.user },
+        data: { user: req.user, csrfToken },
       });
     },
   };

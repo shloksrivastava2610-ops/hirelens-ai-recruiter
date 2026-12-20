@@ -2,6 +2,18 @@ const DEFAULT_API_URL = 'http://localhost:5000/api';
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 const CSRF_COOKIE_NAME = 'hl_csrf';
 
+// Kept in memory only (never localStorage/sessionStorage) so cross-origin
+// deployments can send X-CSRF-Token even when document.cookie cannot read the API domain cookie.
+let inMemoryCsrfToken = null;
+
+export function setCsrfToken(token) {
+  inMemoryCsrfToken = typeof token === 'string' && token.length >= 32 ? token : null;
+}
+
+export function clearCsrfToken() {
+  inMemoryCsrfToken = null;
+}
+
 export function getApiBaseUrl() {
   const configured = import.meta.env.VITE_API_URL;
   return (configured && configured.trim() ? configured.trim() : DEFAULT_API_URL).replace(/\/+$/, '');
@@ -39,7 +51,7 @@ export async function apiRequest(path, options = {}) {
   };
 
   if (MUTATING_METHODS.has(method)) {
-    const csrfToken = readCookie(CSRF_COOKIE_NAME);
+    const csrfToken = inMemoryCsrfToken || readCookie(CSRF_COOKIE_NAME);
     if (csrfToken && !headers['X-CSRF-Token']) {
       headers['X-CSRF-Token'] = csrfToken;
     }
@@ -57,6 +69,12 @@ export async function apiRequest(path, options = {}) {
     payload = await response.json();
   } catch {
     payload = null;
+  }
+
+  if (payload?.success && typeof payload?.data?.csrfToken === 'string') {
+    setCsrfToken(payload.data.csrfToken);
+  } else if (response.status === 401 || (normalizedPath === '/auth/logout' && response.ok)) {
+    clearCsrfToken();
   }
 
   return {

@@ -55,9 +55,9 @@
 
 - `GET /api/health` — Public (implemented in Phase 1). Returns `200 OK` with `{ success: true, data: { status: "ok", database: "connected", environment, uptimeSeconds, timestamp }, message: "Service is healthy" }` when MongoDB is connected, or `503 Service Unavailable` with `{ success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Database connection is unavailable", details: { status: "degraded", database, environment, timestamp }, requestId } }` otherwise.
 - **Auth routes (implemented in Phase 2):**
-  - `POST /api/auth/login` — Public (rate-limited, strict Zod body `{ email, password }`). Verifies bcrypt password hash, sets `hl_session` (HttpOnly JWT) and `hl_csrf` cookies, returns `{ success: true, data: { user }, message }` (never exposes password hash or JWT).
+  - `POST /api/auth/login` — Public (rate-limited, strict Zod body `{ email, password }`). Verifies bcrypt password hash, sets `hl_session` (HttpOnly JWT) and `hl_csrf` cookies, returns `{ success: true, data: { user, csrfToken }, message }` (never exposes password hash or JWT).
   - `POST /api/auth/logout` — CSRF-protected. Clears `hl_session` and `hl_csrf` cookies and records `auth.logout` audit event.
-  - `GET /api/auth/me` — Requires valid `hl_session` cookie. Ensures `hl_csrf` cookie is present and returns `{ success: true, data: { user }, message }`.
+  - `GET /api/auth/me` — Requires valid `hl_session` cookie (or `EVALUATOR_MODE=true`). Ensures `hl_csrf` cookie is present and returns `{ success: true, data: { user, csrfToken }, message }`.
 
 ---
 

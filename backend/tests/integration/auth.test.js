@@ -81,6 +81,7 @@ describe('Authentication API (isolated MongoDB)', () => {
     expect(sessionHeader).toMatch(/SameSite=Lax/i);
     expect(sessionHeader).toMatch(/Path=\//);
     expect(csrfHeader).toBeTruthy();
+    expect(res.body.data.csrfToken).toBe(extractCookieValue(cookies, 'hl_csrf'));
 
     const audit = await AuditLog.findOne({ action: 'auth.login', userId: seededUser._id });
     expect(audit).toBeTruthy();
@@ -156,6 +157,7 @@ describe('Authentication API (isolated MongoDB)', () => {
     const meRes = await request(app).get('/api/auth/me').set('Cookie', cookies);
     expect(meRes.status).toBe(200);
     expect(meRes.body.data.user.email).toBe(TEST_EMAIL);
+    expect(meRes.body.data.csrfToken).toBe(csrfToken);
 
     const logoutNoCsrf = await request(app).post('/api/auth/logout').set('Cookie', cookies);
     expect(logoutNoCsrf.status).toBe(403);
@@ -199,5 +201,6 @@ describe('Authentication API (isolated MongoDB)', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.user.email).toBe(TEST_EMAIL);
     expect(res.headers['set-cookie'].some((c) => c.startsWith('hl_csrf='))).toBe(true);
+    expect(res.body.data.csrfToken).toBe(extractCookieValue(res.headers['set-cookie'], 'hl_csrf'));
   });
 });
