@@ -327,16 +327,25 @@ export function buildDeterministicAnalystReply({ question, analysis, candidates 
   }));
 
   let answer = '';
-  if (/compare|versus|\bvs\b/.test(q) && scored.length >= 2) {
+  const scoreBreakdownBlock = blocks.find((b) => b.type === 'bar_chart' && /^Score Breakdown:/i.test(b.title));
+  const skillMatrixBlock = blocks.find((b) => b.type === 'skill_matrix');
+
+  if (scoreBreakdownBlock) {
+    const targetName = scoreBreakdownBlock.title.replace(/^Score Breakdown:\s*/i, '');
+    answer = `Here is the deterministic score breakdown for **${targetName}** computed directly from persisted requirements, experience, project relevance, and evidence records.`;
+  } else if (skillMatrixBlock) {
+    const matched = skillMatrixBlock.rows.filter((r) => r.statuses.includes('verified')).length;
+    answer = `Found **${matched}** candidate(s) with evidence-backed matches for **${skillMatrixBlock.skills.join(', ')}**. Review the skill matrix below — **✓** indicates verified evidence and **SR** indicates self-reported resume claims.`;
+  } else if (/compare|versus|\bvs\b/.test(q) && scored.length >= 2) {
     const [a, b] = scored;
     answer = `Here is the side-by-side comparison using persisted scores. **${a.profile?.name || a.originalFilename}** (${a.score.overallScore}/100) currently ranks above **${b.profile?.name || b.originalFilename}** (${b.score.overallScore}/100). Review the chart and table below for verified claims and missing requirements.`;
   } else if (/missing|gap|must[- ]?have|lack/.test(q)) {
-    answer = `Here is the required vs. preferred skill coverage and candidate-level missing requirements aggregated across all ${candidates.length} candidate(s) in this analysis.`;
+    answer = `Here is the required vs. preferred skill coverage and candidate-level missing requirements aggregated across all **${candidates.length}** candidate(s) in this analysis.`;
   } else if (/verif|claim|self[- ]?reported|unverified|github|unavailable/.test(q)) {
     answer = `Here is the claim verification breakdown from stored evidence records. Remember: unavailable or 404 sources do not indicate dishonesty, and public GitHub activity cannot conclusively prove individual authorship.`;
   } else if (/summar|overview|entire analysis/.test(q)) {
     const avg = (scored.reduce((s, c) => s + c.score.overallScore, 0) / scored.length).toFixed(1);
-    answer = `Analysis summary for **${analysis.title || 'this role'}**: ${candidates.length} candidate(s) uploaded, ${scored.length} scored, average compatibility **${avg}/100**. Top match is **${top.profile?.name || top.originalFilename}** (${top.score.overallScore}/100, ${top.report?.finalAssessment || 'evaluated'}).`;
+    answer = `Analysis summary for **${analysis.title || 'this role'}**: **${candidates.length}** candidate(s) uploaded, **${scored.length}** scored, average compatibility **${avg}/100**. Top match is **${top.profile?.name || top.originalFilename}** (**${top.score.overallScore}/100**, ${top.report?.finalAssessment || 'evaluated'}).`;
   } else {
     answer = `Based strictly on persisted evaluations, **${top.profile?.name || top.originalFilename}** is the highest-scoring candidate at **${top.score.overallScore}/100** (${top.report?.finalAssessment || 'evaluated'}).`;
   }
@@ -354,7 +363,7 @@ export function buildDeterministicAnalystReply({ question, analysis, candidates 
 
 export async function askAnalysisChatbot(
   { question, analysis, candidates, evidenceByCandidate, recentHistory = [] },
-  { env, clientOverride = null } = {}
+  { env, clientOverride = null, logger = null } = {}
 ) {
   const validCandidateIds = new Set(candidates.map((c) => String(c._id)));
   const validEvidenceIds = new Set();
@@ -411,7 +420,17 @@ Return strictly valid JSON:
   });
 
   if (!aiRes.ok) {
-    return { ok: false, error: aiRes.error, code: aiRes.code };
+    logger?.warn('Gemini unavailable for AI Analyst; falling back to grounded retrieval', {
+      code: aiRes.code,
+      reason: aiRes.error,
+    });
+    const deterministic = buildDeterministicAnalystReply({ question, analysis, candidates });
+    return {
+      ok: true,
+      grounded: true,
+      modelName: 'deterministic_retrieval',
+      ...deterministic,
+    };
   }
 
   const groundedCitations = aiRes.data.citations.filter(

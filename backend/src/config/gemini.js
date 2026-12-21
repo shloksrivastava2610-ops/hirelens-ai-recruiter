@@ -24,6 +24,44 @@ function extractJsonText(rawText = '') {
 }
 
 /**
+ * Convert raw Gemini SDK / JSON error payloads into a concise, safe message
+ * without exposing raw JSON blobs to end users.
+ */
+export function formatGeminiError(err) {
+  const raw = String(err?.message || err || '').trim();
+  if (!raw) return 'AI service is temporarily unavailable.';
+
+  const lower = raw.toLowerCase();
+  if (lower.includes('free tier is not available') || lower.includes('set up billing')) {
+    return 'Gemini API billing is not enabled for the configured project.';
+  }
+  if (lower.includes('permission_denied') || /\b403\b/.test(raw) || lower.includes('api key not valid')) {
+    return 'Gemini API access was denied for the configured key or project.';
+  }
+  if (lower.includes('resource_exhausted') || /\b429\b/.test(raw) || lower.includes('quota')) {
+    return 'Gemini API rate limit or quota was reached. Please try again shortly.';
+  }
+  if (lower.includes('not_found') || /\b404\b/.test(raw)) {
+    return 'The configured Gemini model could not be found.';
+  }
+
+  // Strip raw JSON envelopes if Google SDK serialized one into err.message.
+  if (raw.startsWith('{') && raw.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(raw);
+      const msg = parsed?.error?.message || parsed?.message;
+      if (typeof msg === 'string' && msg.trim()) {
+        return msg.replace(/https?:\/\/\S+/g, '').trim().slice(0, 180);
+      }
+    } catch {
+      return 'AI service returned an unexpected response.';
+    }
+  }
+
+  return raw.slice(0, 180);
+}
+
+/**
  * Call Gemini using the official @google/genai SDK with model from GEMINI_MODEL,
  * enforce JSON output, validate with Zod, and retry once on malformed JSON/schema errors.
  */
@@ -47,6 +85,7 @@ export async function generateStructuredJson({
   const model = env.GEMINI_MODEL;
 
   let lastError = 'Unknown AI validation failure';
+  let lastRaw = '';
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const prompt =
       attempt === 1
@@ -78,9 +117,10 @@ export async function generateStructuredJson({
         .slice(0, 8)
         .join('; ');
     } catch (err) {
-      lastError = err?.message || 'Gemini request failed';
-      // Don't retry auth/quota errors immediately inside the schema repair loop
-      if (/401|403|api key/i.test(lastError)) {
+      lastRaw = String(err?.message || '');
+      lastError = formatGeminiError(err);
+      // Don't retry auth/billing/quota/model errors inside the schema repair loop
+      if (/401|403|404|429|api key|billing|permission_denied|not_found|quota/i.test(lastRaw)) {
         break;
       }
     }

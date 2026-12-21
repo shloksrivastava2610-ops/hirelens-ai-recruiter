@@ -37,6 +37,29 @@ const PIE_PALETTE = [
   CHART_COLORS.slate,
 ];
 
+function formatUserFacingError(rawMessage) {
+  const msg = String(rawMessage || '').trim();
+  if (!msg) return 'Unable to answer right now. Please try again.';
+  if (msg.startsWith('{') && msg.includes('"error"')) {
+    return 'The AI assistant is temporarily unavailable. Please try again.';
+  }
+  return msg.length > 180 ? `${msg.slice(0, 177)}...` : msg;
+}
+
+function renderBoldText(text) {
+  const parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-[#10243E]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return part;
+  });
+}
+
 function VisualBlock({ block, analysisId }) {
   if (!block) return null;
 
@@ -320,7 +343,7 @@ export default function AnalystPanel({ analysisId, analysisTitle, fullHeight = f
           res.payload.data.assistantMessage,
         ]);
       } else {
-        setError(res.payload?.error?.message || 'AI Analyst could not answer right now.');
+        setError(formatUserFacingError(res.payload?.error?.message));
         setLastFailedQuestion(q);
       }
     } catch {
@@ -409,13 +432,25 @@ export default function AnalystPanel({ analysisId, analysisTitle, fullHeight = f
           messages.map((msg, idx) => (
             <div
               key={msg._id || idx}
-              className={`rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
+              className={`rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed transition ${
                 msg.role === 'user'
-                  ? 'ml-auto max-w-[85%] bg-[#2563EB] text-white'
-                  : 'mr-auto w-full border border-[#E2E8F0] bg-[#F7FAFF] text-[#172B4D]'
+                  ? 'ml-auto max-w-[85%] bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white shadow-xs'
+                  : 'mr-auto w-full border border-[#E5ECF6] bg-white text-[#172B4D] shadow-[0_2px_10px_rgba(23,59,114,0.04)]'
               }`}
             >
-              <p className="whitespace-pre-line">{msg.content}</p>
+              {msg.role === 'assistant' ? (
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wide text-[#2563EB] uppercase">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#16A36A]" />
+                    {msg.modelName === 'deterministic_retrieval'
+                      ? 'Verified Data'
+                      : 'AI · Verified Data'}
+                  </span>
+                </div>
+              ) : null}
+              <p className="whitespace-pre-line">
+                {msg.role === 'assistant' ? renderBoldText(msg.content) : msg.content}
+              </p>
               {msg.role === 'assistant' && Array.isArray(msg.structuredResponse?.blocks)
                 ? msg.structuredResponse.blocks.map((block, bi) => (
                     <VisualBlock key={bi} block={block} analysisId={analysisId} />
@@ -448,14 +483,14 @@ export default function AnalystPanel({ analysisId, analysisTitle, fullHeight = f
       {error ? (
         <div
           role="alert"
-          className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-[#DC4C4C]"
+          className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl border border-[#BFDBFE] bg-[#EAF2FF] px-3 py-2 text-xs text-[#173B72]"
         >
           <span>{error}</span>
           {lastFailedQuestion ? (
             <button
               type="button"
               onClick={() => sendQuestion(lastFailedQuestion)}
-              className="inline-flex shrink-0 items-center gap-1 font-semibold underline"
+              className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#2563EB] hover:underline"
             >
               <RotateCcw className="h-3 w-3" /> Retry
             </button>

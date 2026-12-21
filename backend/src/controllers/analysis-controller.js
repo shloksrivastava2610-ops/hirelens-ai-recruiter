@@ -835,7 +835,7 @@ export function createAnalysisController({ env, logger }) {
           evidenceByCandidate,
           recentHistory: [...history].reverse(),
         },
-        { env }
+        { env, logger }
       );
 
       if (!reply.ok) {

@@ -4,10 +4,14 @@ import {
   filterToAllowedUrls,
   verifyExcerptInSource,
 } from '../../src/services/analysis/hallucination-guards.js';
-import { sanitizeUntrustedText } from '../../src/config/gemini.js';
+import { formatGeminiError, sanitizeUntrustedText } from '../../src/config/gemini.js';
 import { scoreAnalysisCandidate } from '../../src/services/analysis/analysis-scoring.js';
 import { buildCandidateComparison } from '../../src/services/analysis/compare-service.js';
-import { buildDeterministicAnalystReply, buildVisualBlocksForQuestion } from '../../src/agents/analyst-agent.js';
+import {
+  askAnalysisChatbot,
+  buildDeterministicAnalystReply,
+  buildVisualBlocksForQuestion,
+} from '../../src/agents/analyst-agent.js';
 import { buildDashboardAnalytics } from '../../src/services/analysis/dashboard-service.js';
 import { createAnalysisBodySchema } from '../../src/validators/analysis-validators.js';
 
@@ -215,5 +219,46 @@ describe('Deterministic Analysis Scoring, Comparison & Analyst Fallback', () => 
 
     const missingSkillsAndJd = createAnalysisBodySchema.safeParse({ title: 'Backend Developer' });
     expect(missingSkillsAndJd.success).toBe(false);
+  });
+
+  it('sanitizes raw Gemini 403 JSON errors and falls back gracefully in AI Analyst', async () => {
+    const rawBillingErr = new Error(
+      '{"error":{"code":403,"message":"The Gemini API free tier is not available for this project. To use the Gemini API, please set up billing.","status":"PERMISSION_DENIED"}}'
+    );
+    const formatted = formatGeminiError(rawBillingErr);
+    expect(formatted).not.toContain('{');
+    expect(formatted).toContain('billing');
+
+    const fakeClient = {
+      models: {
+        generateContent: async () => {
+          throw rawBillingErr;
+        },
+      },
+    };
+    const res = await askAnalysisChatbot(
+      {
+        question: 'Who is the strongest candidate?',
+        analysis: { title: 'Backend Engineer', requiredSkills: ['Node.js'] },
+        candidates: [
+          {
+            _id: 'c1',
+            originalFilename: 'maya.pdf',
+            profile: { name: 'Maya Patel', skills: { all: ['Node.js'] } },
+            score: { overallScore: 88, matchedSkills: ['Node.js'], missingRequirements: [], criteria: [] },
+            claims: [{ verificationStatus: 'verified' }],
+            report: { finalAssessment: 'Strong match' },
+          },
+        ],
+        evidenceByCandidate: new Map(),
+      },
+      { env: { GEMINI_API_KEY: 'test-key', GEMINI_MODEL: 'test-model' }, clientOverride: fakeClient }
+    );
+
+    expect(res.ok).toBe(true);
+    expect(res.modelName).toBe('deterministic_retrieval');
+    expect(res.answer).toContain('Maya Patel');
+    expect(res.answer).not.toContain('PERMISSION_DENIED');
+    expect(res.structuredResponse.blocks[0].type).toBe('candidate_cards');
   });
 });
