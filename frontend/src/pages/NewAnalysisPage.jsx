@@ -23,6 +23,7 @@ import {
 const MAX_RESUMES = 100;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const UPLOAD_CHUNK_SIZE = 10;
+const UPLOAD_CONCURRENCY = 3;
 
 const SKILL_SUGGESTIONS = [
   'Python',
@@ -162,18 +163,33 @@ export default function NewAnalysisPage() {
       const analysisId = created.payload.data._id;
       setUploadProgress({ done: 0, total: files.length });
 
-      let totalAccepted = 0;
+      const chunks = [];
       for (let i = 0; i < files.length; i += UPLOAD_CHUNK_SIZE) {
-        const chunk = files.slice(i, i + UPLOAD_CHUNK_SIZE);
-        setBusyMessage(
-          `Uploading & parsing resumes (${Math.min(i + chunk.length, files.length)}/${files.length})...`
-        );
-        const up = await uploadAnalysisResumesApi(analysisId, chunk);
-        if (up.payload?.data?.accepted?.length) {
-          totalAccepted += up.payload.data.accepted.length;
-        }
-        setUploadProgress({ done: Math.min(i + chunk.length, files.length), total: files.length });
+        chunks.push(files.slice(i, i + UPLOAD_CHUNK_SIZE));
       }
+
+      let totalAccepted = 0;
+      let completedFiles = 0;
+      let nextChunkIdx = 0;
+      setBusyMessage(`Uploading & parsing resumes (0/${files.length})...`);
+
+      const uploadWorker = async () => {
+        while (nextChunkIdx < chunks.length) {
+          const idx = nextChunkIdx;
+          nextChunkIdx += 1;
+          const chunk = chunks[idx];
+          const up = await uploadAnalysisResumesApi(analysisId, chunk);
+          if (up.payload?.data?.accepted?.length) {
+            totalAccepted += up.payload.data.accepted.length;
+          }
+          completedFiles += chunk.length;
+          setBusyMessage(`Uploading & parsing resumes (${completedFiles}/${files.length})...`);
+          setUploadProgress({ done: completedFiles, total: files.length });
+        }
+      };
+
+      const workerCount = Math.min(UPLOAD_CONCURRENCY, chunks.length);
+      await Promise.all(Array.from({ length: workerCount }, () => uploadWorker()));
 
       if (totalAccepted === 0) {
         setError('No valid PDF resumes were accepted. Please check your files.');

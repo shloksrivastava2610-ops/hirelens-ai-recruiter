@@ -8,9 +8,7 @@ import { ChatMessage } from '../models/chat-message-model.js';
 import { detectFileType } from '../middleware/upload.js';
 import {
   computeSha256,
-  deleteResumeFile,
   sanitizeOriginalFilename,
-  saveResumeBuffer,
 } from '../services/storage/local-storage.js';
 import { parseResumeBuffer } from '../services/resume/resume-parser.js';
 import { extractSignalsFromResumeText } from '../services/resume/signal-extractor.js';
@@ -23,6 +21,25 @@ import { MAX_ANALYSIS_RESUMES } from '../routes/analysis-routes.js';
 import { recordAuditEvent } from '../services/audit-service.js';
 import { sendSuccess } from '../utils/api-response.js';
 import { AppError, badRequest, notFound } from '../utils/app-error.js';
+
+const PARSE_CONCURRENCY = 5;
+
+async function mapWithConcurrency(items, concurrency, fn) {
+  const results = new Array(items.length);
+  let nextIdx = 0;
+
+  async function worker() {
+    while (nextIdx < items.length) {
+      const idx = nextIdx;
+      nextIdx += 1;
+      results[idx] = await fn(items[idx], idx);
+    }
+  }
+
+  const count = Math.min(concurrency, items.length);
+  await Promise.all(Array.from({ length: count }, () => worker()));
+  return results;
+}
 
 const AUTHORSHIP_DISCLAIMER =
   'Public GitHub activity can corroborate project existence and technical implementation, not conclusively prove individual authorship. Unavailable or missing evidence does not imply dishonesty.';
@@ -259,7 +276,10 @@ export function createAnalysisController({ env, logger }) {
 
       const accepted = [];
       const rejected = [];
+      const uniqueValidFiles = [];
+      const seenHashes = new Set();
 
+      // 1. Validate magic bytes & deduplicate in memory before touching MongoDB.
       for (const file of files) {
         const safeName = sanitizeOriginalFilename(file.originalname);
         const typeCheck = detectFileType(file.buffer, safeName);
@@ -277,8 +297,7 @@ export function createAnalysisController({ env, logger }) {
         }
 
         const sha256 = computeSha256(file.buffer);
-        const existing = await AnalysisCandidate.exists({ analysisId: analysis._id, sha256 });
-        if (existing) {
+        if (seenHashes.has(sha256)) {
           rejected.push({
             filename: safeName,
             code: 'DUPLICATE_FILE',
@@ -286,23 +305,47 @@ export function createAnalysisController({ env, logger }) {
           });
           continue;
         }
+        seenHashes.add(sha256);
+        uniqueValidFiles.push({ file, safeName, sha256 });
+      }
 
-        let tempStorageKey = null;
-        try {
-          const saved = await saveResumeBuffer(file.buffer, {
-            extension: '.pdf',
-            uploadDir: env.UPLOAD_DIR,
-          });
-          tempStorageKey = saved.storageKey;
+      // 2. Deduplicate against existing candidates with ONE batched query.
+      let filesToParse = uniqueValidFiles;
+      if (uniqueValidFiles.length > 0) {
+        const existingDocs = await AnalysisCandidate.find({
+          analysisId: analysis._id,
+          sha256: { $in: uniqueValidFiles.map((entry) => entry.sha256) },
+        })
+          .select('sha256')
+          .lean();
+        const existingHashes = new Set(existingDocs.map((doc) => doc.sha256));
 
+        filesToParse = [];
+        for (const entry of uniqueValidFiles) {
+          if (existingHashes.has(entry.sha256)) {
+            rejected.push({
+              filename: entry.safeName,
+              code: 'DUPLICATE_FILE',
+              message: 'This exact PDF resume was already uploaded to this analysis.',
+            });
+          } else {
+            filesToParse.push(entry);
+          }
+        }
+      }
+
+      // 3. Parse PDFs directly from memory buffers with bounded concurrency.
+      const parsedEntries = await mapWithConcurrency(
+        filesToParse,
+        PARSE_CONCURRENCY,
+        async ({ file, safeName, sha256 }) => {
           const parsed = await parseResumeBuffer(file.buffer, 'application/pdf');
           const signals = extractSignalsFromResumeText(
             parsed.text,
             parsed.metadata.hyperlinks,
             safeName
           );
-
-          const candidate = await AnalysisCandidate.create({
+          return {
             analysisId: analysis._id,
             ownerId: req.user.id,
             originalFilename: safeName,
@@ -349,28 +392,58 @@ export function createAnalysisController({ env, logger }) {
               },
             },
             discoveredUrls: signals.allUrls,
-          });
+          };
+        }
+      );
 
+      // 4. Bulk insert all accepted candidates in ONE round-trip and atomically increment total.
+      let totalCandidates = existingCount;
+      if (parsedEntries.length > 0) {
+        let inserted = [];
+        try {
+          inserted = await AnalysisCandidate.insertMany(parsedEntries, { ordered: false });
+        } catch (err) {
+          // Handle concurrent duplicate uploads gracefully when two chunks carry the same SHA-256.
+          const isPartialDuplicate =
+            err?.code === 11000 ||
+            (Array.isArray(err?.writeErrors) &&
+              err.writeErrors.every((we) => we?.code === 11000));
+          if (!isPartialDuplicate) throw err;
+          inserted = Array.isArray(err?.insertedDocs) ? err.insertedDocs : [];
+          const writeErrors = Array.isArray(err?.writeErrors) ? err.writeErrors : [];
+          for (const we of writeErrors) {
+            const dupDoc = parsedEntries[we.index];
+            rejected.push({
+              filename: dupDoc?.originalFilename || 'resume.pdf',
+              code: 'DUPLICATE_FILE',
+              message: 'This exact PDF resume was already uploaded to this analysis.',
+            });
+          }
+        }
+
+        for (const candidate of inserted) {
           accepted.push({
             candidateId: String(candidate._id),
-            filename: safeName,
+            filename: candidate.originalFilename,
             sizeBytes: candidate.sizeBytes,
             parseStatus: candidate.parseStatus,
             pageCount: candidate.pageCount,
             isLikelyScanned: candidate.isLikelyScanned,
-            discoveredUrlCount: signals.allUrls.length,
+            discoveredUrlCount: candidate.discoveredUrls?.length || 0,
           });
-        } finally {
-          // Safe cleanup: remove temporary uploaded PDF immediately after parsing into DB
-          if (tempStorageKey) {
-            await deleteResumeFile(tempStorageKey, { uploadDir: env.UPLOAD_DIR }).catch(() => {});
-          }
+        }
+
+        if (inserted.length > 0) {
+          const updatedAnalysis = await Analysis.findByIdAndUpdate(
+            analysis._id,
+            { $inc: { 'counts.total': inserted.length } },
+            { returnDocument: 'after' }
+          )
+            .select('counts.total')
+            .lean();
+          totalCandidates = updatedAnalysis?.counts?.total ?? existingCount + inserted.length;
         }
       }
-
-      const totalCandidates = await AnalysisCandidate.countDocuments({ analysisId: analysis._id });
-      analysis.counts.total = totalCandidates;
-      await analysis.save();
 
       return sendSuccess(res, {
         statusCode: accepted.length > 0 ? 201 : 400,
